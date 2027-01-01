@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HX KittyHook API</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b14;color:#eaf2ff;font-family:Arial,sans-serif;padding:35px}
+main{max-width:850px;margin:auto}
+h1{color:#48baff}
+.panel{background:#111a2b;border:1px solid #263b59;border-radius:12px;padding:22px}
+button{background:#168de0;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d18;padding:16px;border-radius:8px;min-height:120px}
+#status{color:#8fcaff;margin:15px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>HX KITTYHOOK API</h1>
+<p>KittyHook API connection tester</p>
+<div class="panel">
+<button onclick="loadGames()">Connect to KittyHook</button>
+<div id="status">Not connected</div>
+<pre id="output">API response will appear here.</pre>
+</div>
+</main>
+<script>
+async function loadGames(){
+ const status=document.getElementById("status");
+ const output=document.getElementById("output");
+ status.textContent="Connecting...";
+ output.textContent="Loading...";
+ try{
+  const response=await fetch("https://offsets.kittyhook.vip/api/games");
+  const data=await response.json();
+  if(!response.ok) throw new Error("HTTP "+response.status);
+  status.textContent="Connected successfully";
+  output.textContent=JSON.stringify(data,null,2);
+ }catch(error){
+  status.textContent="Connection failed";
+  output.textContent=error.message+
+   "\n\nCheck Cloudflare protection and browser CORS.";
+ }
+}
+</script>
+</body>
+</html>
