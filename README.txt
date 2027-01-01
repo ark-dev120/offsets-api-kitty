@@ -1,12 +1,17 @@
-HX KittyHook API Viewer
+HX KittyHook Offset Viewer
 
-1. Extract the ZIP.
-2. Open index.html in a browser.
-3. Click "Connect to KittyHook".
+Deploy as a Render Static Site:
+- Root Directory: leave blank (or .)
+- Build Command: leave blank
+- Publish Directory: .
 
-Notes:
-- This page requests the public KittyHook /api/games endpoint directly.
-- Browser CORS policy or Cloudflare may block the request.
-- This does not bypass Cloudflare or other access controls.
-- A successful game-list response does not guarantee access to individual offset data.
-- Use official API documentation or authorized credentials for protected endpoints.
+The page calls these documented KittyHook endpoints directly:
+- GET https://offsets.kittyhook.vip/api/games
+- GET https://offsets.kittyhook.vip/games/{game}/offsets.json
+
+Open the site and click Load Games, select a game, then click Get Offsets.
+
+Important:
+- KittyHook documentation says endpoints support CORS, but the live service may still return a Cloudflare challenge or another network error.
+- This page does not bypass Cloudflare or access controls.
+- If browser access fails, inspect DevTools > Network and Console. A server-side proxy should only be used with an authorized access method.

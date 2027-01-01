@@ -1,48 +1,102 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HX KittyHook API</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HX KittyHook | Offset Viewer</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#080b14;color:#eaf2ff;font-family:Arial,sans-serif;padding:35px}
-main{max-width:850px;margin:auto}
-h1{color:#48baff}
-.panel{background:#111a2b;border:1px solid #263b59;border-radius:12px;padding:22px}
-button{background:#168de0;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d18;padding:16px;border-radius:8px;min-height:120px}
-#status{color:#8fcaff;margin:15px 0}
+:root{color-scheme:dark;--bg:#080d18;--panel:#111b2c;--line:#263b59;--blue:#36aaff;--muted:#9aabc2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#102747 0,transparent 38%),var(--bg);color:#edf5ff;font:15px Inter,Arial,sans-serif;padding:28px}
+main{max-width:1100px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{margin:0;color:var(--blue);letter-spacing:1px}p{color:var(--muted)}.panel{background:#111b2ceF;border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,select,input{background:#0a1322;color:#edf5ff;border:1px solid #345273;border-radius:8px;padding:11px 13px;font:inherit}
+button{background:#087dc8;border:0;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+select{min-width:210px}input{flex:1;min-width:180px}
+#status{color:#9bcfff;margin-top:12px}.meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+pre{background:#070b13;border:1px solid #1c2b40;border-radius:10px;padding:16px;overflow:auto;max-height:65vh;white-space:pre-wrap;overflow-wrap:anywhere}
+.small{font-size:12px;color:var(--muted)}a{color:#7dc8ff}
+@media(max-width:600px){body{padding:16px}.panel{padding:14px}select{width:100%}}
 </style>
 </head>
 <body>
 <main>
-<h1>HX KITTYHOOK API</h1>
-<p>KittyHook API connection tester</p>
-<div class="panel">
-<button onclick="loadGames()">Connect to KittyHook</button>
-<div id="status">Not connected</div>
-<pre id="output">API response will appear here.</pre>
-</div>
+<header><div><h1>HX KITTYHOOK</h1><p>Live game and offset JSON viewer</p></div><button id="loadGames">Load Games</button></header>
+<section class="panel">
+  <div class="controls">
+    <select id="game" aria-label="Select game"><option value="">Load games first</option></select>
+    <button id="loadOffsets">Get Offsets</button>
+    <input id="search" placeholder="Filter JSON text..." aria-label="Filter JSON text">
+  </div>
+  <div id="status">Ready. Load the KittyHook game list to begin.</div>
+  <div class="meta" id="meta"></div>
+</section>
+<section class="panel">
+  <h3 id="resultTitle">API response</h3>
+  <pre id="output">No data loaded.</pre>
+  <p class="small">Source endpoints: <code>/api/games</code>, <code>/api/:game/latest</code>, and <code>/games/:game/offsets.json</code>.</p>
+</section>
 </main>
 <script>
-async function loadGames(){
- const status=document.getElementById("status");
- const output=document.getElementById("output");
- status.textContent="Connecting...";
- output.textContent="Loading...";
- try{
-  const response=await fetch("https://offsets.kittyhook.vip/api/games");
-  const data=await response.json();
-  if(!response.ok) throw new Error("HTTP "+response.status);
-  status.textContent="Connected successfully";
-  output.textContent=JSON.stringify(data,null,2);
- }catch(error){
-  status.textContent="Connection failed";
-  output.textContent=error.message+
-   "\n\nCheck Cloudflare protection and browser CORS.";
- }
+const BASE = "https://offsets.kittyhook.vip";
+const $ = id => document.getElementById(id);
+let offsetData = null;
+function showStatus(msg){$("status").textContent=msg}
+function pretty(value){return JSON.stringify(value,null,2)}
+function getGames(payload){
+  if(Array.isArray(payload)) return payload;
+  if(payload && Array.isArray(payload.games)) return payload.games;
+  if(payload && payload.data && Array.isArray(payload.data.games)) return payload.data.games;
+  return [];
 }
+function slugOf(g){return g.slug || g.id || g.game || g.name || ""}
+function nameOf(g){return g.name || g.title || g.slug || g.id || "Unknown game"}
+async function getJson(url){
+  const res=await fetch(url,{method:"GET",headers:{Accept:"application/json"}});
+  if(!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  return await res.json();
+}
+$("loadGames").addEventListener("click",async()=>{
+  $("loadGames").disabled=true;showStatus("Loading KittyHook game list...");
+  $("meta").textContent="";$("output").textContent="";
+  try{
+    const data=await getJson(`${BASE}/api/games`);
+    const games=getGames(data);
+    if(!games.length){$("output").textContent=pretty(data);throw new Error("Response received, but no games array was found. Check the JSON response.");}
+    const select=$("game");select.innerHTML="";
+    games.forEach(g=>{
+      const slug=slugOf(g);if(!slug)return;
+      const opt=document.createElement("option");opt.value=slug;opt.textContent=`${nameOf(g)} (${slug})`;select.appendChild(opt);
+    });
+    $("output").textContent=pretty(data);
+    $("resultTitle").textContent="Supported games";
+    showStatus(`Connected. Loaded ${games.length} games.`);
+  }catch(e){
+    showStatus(`Connection failed: ${e.message}. If DevTools shows CORS or Cloudflare challenge, the browser cannot access this endpoint directly.`);
+    if(!$("output").textContent)$("output").textContent=String(e);
+  }finally{$("loadGames").disabled=false}
+});
+$("loadOffsets").addEventListener("click",async()=>{
+  const slug=$("game").value;if(!slug){showStatus("Load the game list and select a game first.");return}
+  $("loadOffsets").disabled=true;showStatus(`Fetching ${slug} offsets...`);$("meta").textContent="";
+  try{
+    const data=await getJson(`${BASE}/games/${encodeURIComponent(slug)}/offsets.json`);
+    offsetData=data;$("resultTitle").textContent=`${slug} — offsets.json`;
+    $("meta").textContent=`Game: ${slug} · JSON received`;
+    renderFiltered();showStatus("Offsets loaded successfully.");
+  }catch(e){offsetData=null;$("output").textContent=String(e);showStatus(`Could not load offsets: ${e.message}. Check CORS, Cloudflare, and the game slug.`)}
+  finally{$("loadOffsets").disabled=false}
+});
+function renderFiltered(){
+  if(offsetData===null)return;
+  const q=$("search").value.trim().toLowerCase();
+  if(!q){$("output").textContent=pretty(offsetData);return}
+  const raw=pretty(offsetData);
+  const lines=raw.split("\n");
+  const matches=lines.filter(line=>line.toLowerCase().includes(q));
+  $("output").textContent=matches.length?matches.join("\n"):`No JSON lines matched "${q}".`;
+}
+$("search").addEventListener("input",renderFiltered);
 </script>
 </body>
 </html>
